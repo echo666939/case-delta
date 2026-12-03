@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from case_delta import compare, write_report
 from case_delta_data import CREDIT, load_demo
-from case_delta_html import PAGE, html_report
+from case_delta_html import PAGE
 
 
 def build(output: Path) -> None:
@@ -20,9 +20,8 @@ def build(output: Path) -> None:
     if output.resolve() == (source / "index.html").resolve():
         raise ValueError("choose a destination other than the source template")
     before, after = load_demo()
-    demo = html_report(compare(before, after), "Aya Expanse 8B", "Aya Expanse 32B", CREDIT)
-    assets = json.dumps({"template": PAGE.template, "demo": demo,
-                         "demoPassed": [i for i, passed in after.items() if passed]}, ensure_ascii=True)
+    assets = json.dumps({"template": PAGE.template, "demo": compare(before, after),
+                         "demoCandidate": after, "demoCredit": CREDIT}, ensure_ascii=True)
     assets = assets.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     page = (source / "index.html").read_text(encoding="utf-8")
     for marker, value in (("LICENSE", "<!--\n" + (ROOT / "LICENSE").read_text(encoding="utf-8") + "-->"),

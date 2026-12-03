@@ -17,7 +17,7 @@ python examples/aggieflow/prepare.py path/to/eval/results release-final after.js
 python case_delta.py before.jsonl after.jsonl --format html -o comparison.html
 ```
 
-Open the same two JSONL files in the [offline browser app](https://github.com/echo666939/case-delta/releases/download/v0.4.0/case-delta.html). Choose **Protect cases**, select the candidate cases you want to keep passing and save the list. When a later single-pass run is available, prepare its shards as `next.jsonl` and check it:
+Open the same two JSONL files in the [offline browser app](https://github.com/echo666939/case-delta/releases/download/v0.4.1/case-delta.html). Choose **Protect cases**, select the candidate cases you want to keep passing and save the list. When a later single-pass run is available, prepare its shards as `next.jsonl`. Compare `after.jsonl` and `next.jsonl` with **Check a saved protection file** in the browser, or run:
 
 ```sh
 python case_delta.py after.jsonl next.jsonl --protect protected-cases.json

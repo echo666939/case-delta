@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import TypedDict
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 class Report(TypedDict):
     cases: int

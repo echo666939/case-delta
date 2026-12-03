@@ -4,6 +4,7 @@ const assets = JSON.parse(get("assets").textContent);
 const files = ["baseline", "candidate"];
 const runs = new Map(), problems = new Map();
 let output = "", returnFocus, protectionSource;
+let policy = null;
 const selected = new Set();
 function message(text, error = false) {
   get("status").textContent = text;
@@ -20,27 +21,63 @@ function setChoices(select, options, hint) {
 function refresh() {
   get("compare").disabled = true;
   get("choices").hidden = true;
+  const hasFile = Boolean(get("policy-file").files[0]);
+  get("clear-policy").hidden = !hasFile;
+  get("demo").disabled = hasFile && policy?.format !== "aya-demo";
   if (problems.size) return message(problems.values().next().value, true);
+  if (hasFile && !policy) return message("Reading protection file…");
+  if (policy?.format === "aya-demo") return message("Choose Open example to check this demo protection file.");
   if (files.some(id => get(id).files[0] && !runs.has(id))) return message("Reading local files…");
   if (runs.size < 2) return message("Choose both files to compare them.");
   const a = runs.get("baseline"), b = runs.get("candidate");
   if (a.format !== b.format) return message("Choose two files with the same format.", true);
+  if (policy && policy.format !== (a.format === "lm" ? "lm-eval" : "native"))
+    return message("The protection file belongs to a different input format.", true);
   if (a.format === "lm") {
     get("choices").hidden = false;
     const common = [...a.groups.keys()].filter(name => b.groups.has(name)).sort();
     const filter = get("filter"), metric = get("metric");
     setChoices(filter, common, "Select a filter");
+    if (policy) {
+      if (!common.includes(policy.filter)) return message("The saved filter is missing from a run.", true);
+      filter.value = policy.filter;
+      filter.disabled = true;
+    }
     const left = a.groups.get(filter.value), right = b.groups.get(filter.value);
     const names = left && right ? [...left.metrics].filter(name => right.metrics.has(name)).sort() : [];
     setChoices(metric, names, "Select a metric");
+    if (policy) {
+      if (!names.includes(policy.metric)) return message("The saved metric is missing or non-binary in a run.", true);
+      metric.value = policy.metric;
+      metric.disabled = true;
+    }
     if (!common.length) return message("The two logs have no common filter.", true);
     if (!filter.value) return message("Select the filter to compare.");
     if (!names.length) return message("This filter has no shared metric with a binary score on every row.", true);
     if (!metric.value) return message("Select the metric to compare.");
   }
   get("compare").disabled = false;
-  message("Ready to compare.");
+  message(policy ? "Ready to check " + Object.keys(policy.cases).length + " protected cases." : "Ready to compare.");
 }
+get("policy-file").addEventListener("change", async () => {
+  const file = get("policy-file").files[0];
+  policy = null;
+  problems.delete("policy");
+  refresh();
+  if (!file) return;
+  try {
+    const parsed = await readProtection(file);
+    if (get("policy-file").files[0] === file) policy = parsed;
+  } catch (error) {
+    if (get("policy-file").files[0] === file) problems.set("policy", error.message);
+  }
+  refresh();
+});
+get("clear-policy").addEventListener("click", () => {
+  get("policy-file").value = "";
+  get("policy-file").dispatchEvent(new Event("change"));
+  get("policy-file").focus();
+});
 for (const id of files) {
   get(id).addEventListener("change", async () => {
     const file = get(id).files[0];
@@ -64,30 +101,42 @@ get("metric").addEventListener("change", refresh);
 
 const htmlText = s => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-function renderReport(r, baseline, candidate, note) {
+function renderReport(r, baseline, candidate, note, guard) {
   const count = n => n.toLocaleString("en-US");
   const pct = n => (100 * n / r.cases).toFixed(2);
   const changes = JSON.stringify({regressed: r.regressed, fixed: r.fixed})
     .replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026");
+  let protection = "";
+  if (guard) {
+    const failures = guard.failed.map(id => "<li><code>" + htmlText(id) + "</code></li>").join("");
+    protection = '<section class="panel panel-head"><h2>Protected cases</h2><p>' +
+      guard.passed + " of " + guard.total + " passed.</p>" +
+      (failures ? "<details open><summary>Failed protected IDs</summary><ul>" + failures + "</ul></details>" : "") + "</section>";
+  }
   const fields = {total: count(r.cases), before: count(r.baseline_passed), after: count(r.candidate_passed),
     baseline: htmlText(baseline), candidate: htmlText(candidate),
     baseline_rate: pct(r.baseline_passed), candidate_rate: pct(r.candidate_passed),
     delta: (r.delta_pp >= 0 ? "+" : "") + r.delta_pp.toFixed(2),
     fixed: count(r.fixed.length), regressed: count(r.regressed.length),
     changed: count(r.fixed.length + r.regressed.length), both_passed: count(r.both_passed),
-    both_failed: count(r.both_failed), changes, protection: "", note: note ? '<footer class="source">' + htmlText(note) + "</footer>" : ""};
+    both_failed: count(r.both_failed), changes, protection, note: note ? '<footer class="source">' + htmlText(note) + "</footer>" : ""};
   return assets.template.replace(/\$(\w+)/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) throw Error("Unknown report field: " + key);
     return fields[key];
   });
 }
-function show(html, trigger, source) {
-  output = html;
-  protectionSource = source;
+function show(report, names, note, rows, scope, trigger) {
+  const guard = policy ? checkProtection(policy, scope, rows) : null;
+  output = renderReport(report, ...names, note, guard);
+  const cases = new Map();
+  for (const [id, row] of rows) {
+    if (row.scores.get(scope.metric || "passed")) cases.set(id, row.hash);
+  }
+  protectionSource = {scope, cases};
   selected.clear();
-  get("protect").disabled = !source.cases.size;
+  get("protect").disabled = !cases.size;
   returnFocus = trigger;
-  get("report").srcdoc = html;
+  get("report").srcdoc = output;
   get("setup").hidden = true;
   get("review").hidden = false;
   get("back").focus();
@@ -101,17 +150,17 @@ get("form").addEventListener("submit", event => {
   try {
     const result = compareRuns(a, b, filter, metric);
     const note = isLm ? "lm-eval metric " + metric + " · filter " + filter : "";
-    const cases = new Map();
-    for (const [id, row] of b.groups.get(filter).cases) {
-      if (row.scores.get(metric)) cases.set(id, isLm ? row.hash : null);
-    }
     const scope = isLm ? {format: "lm-eval", metric, filter} : {format: "native"};
-    show(renderReport(result, get("baseline").files[0].name, get("candidate").files[0].name, note),
-      get("compare"), {scope, cases});
+    show(result, files.map(id => get(id).files[0].name), note, b.groups.get(filter).cases, scope, get("compare"));
   } catch (error) { message(error.message, true); }
 });
-get("demo").addEventListener("click", () => show(assets.demo, get("demo"),
-  {scope: {format: "aya-demo"}, cases: new Map(assets.demoPassed.map(id => [id, null]))}));
+get("demo").addEventListener("click", () => {
+  const rows = new Map(Object.entries(assets.demoCandidate).map(([id, passed]) =>
+    [id, {hash: null, scores: new Map([["passed", passed]])}]));
+  try {
+    show(assets.demo, ["Aya Expanse 8B", "Aya Expanse 32B"], assets.demoCredit, rows, {format:"aya-demo"}, get("demo"));
+  } catch (error) { message(error.message, true); }
+});
 get("back").addEventListener("click", () => {
   get("review").hidden = true;
   get("setup").hidden = false;

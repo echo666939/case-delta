@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readRun, compareRuns } = require("../browser/compare.js");
+const { readRun, compareRuns, readProtection, checkProtection } = require("../browser/compare.js");
 
 const read = text => readRun(new Blob([text]));
 const sample = (id, score, extra = "") =>
@@ -48,4 +48,37 @@ test("exposes only binary metrics present on every selected row", async () => {
   assert.deepEqual([...a.groups.get("default").metrics],["acc"]);
   const b = await read(sample(1,"false")+"\n"+sample(2,"true"));
   assert.deepEqual(compareRuns(a,b,"default","acc").fixed,["2"]);
+});
+
+test("loads a v1 native selection and reports a persistent failure separately from changes", async () => {
+  const run = await read('{"id":"pass","passed":true}\n{"id":"__proto__","passed":false}');
+  const policy = await readProtection(new Blob(['\ufeff{"version":1,"format":"native","cases":{"pass":null,"__proto__":null}}']));
+  const rows = run.groups.get("").cases;
+  assert.deepEqual(checkProtection(policy, {format:"native"}, rows), {total:2,passed:1,failed:["__proto__"]});
+  assert.deepEqual(compareRuns(run, run, "", "passed").regressed, []);
+  assert.throws(() => checkProtection(policy, {format:"aya-demo"}, rows), /different input format/);
+  rows.delete("pass");
+  assert.throws(() => checkProtection(policy, {format:"native"}, rows), /absent/);
+});
+
+test("checks saved document identity, metric and filter on later lm-eval runs", async () => {
+  const run = await read(sample(9,"true"));
+  const rows = run.groups.get("default").cases;
+  const scope = {format:"lm-eval",metric:"acc",filter:"default"};
+  const policy = await readProtection(new Blob([JSON.stringify({version:1,...scope,cases:{"9":"same"}})]));
+  assert.deepEqual(checkProtection(policy,scope,rows), {total:1,passed:1,failed:[]});
+  assert.throws(() => checkProtection(policy,{...scope,metric:"other"},rows),/filter or metric/);
+  assert.throws(() => checkProtection(policy,{...scope,filter:"other"},rows),/filter or metric/);
+  rows.get("9").hash = "changed";
+  assert.throws(() => checkProtection(policy,scope,rows),/doc_hash/);
+});
+
+test("refuses malformed protection files using the same schema as the CLI", async () => {
+  const valid = '{"version":1,"format":"native","cases":{"id":null}}';
+  const invalid = [valid.replace("1,","1.0,"), valid.replace("1,","true,"),
+    valid.replace('"id":null','"id":null,"id":null'), valid.replace('"id":null',''),
+    valid.replace('"id":null','"id":"hash"'), valid.replace('"cases":','"unexpected":null,"cases":'),
+    valid.replace('"native"','"lm-eval"'), '{"version":'];
+  for (const value of invalid) await assert.rejects(readProtection(new Blob([value])));
+  await assert.rejects(readProtection(new Blob([new Uint8Array([255])])), /UTF-8/);
 });

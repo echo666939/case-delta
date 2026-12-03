@@ -145,4 +145,43 @@ function compareRuns(before, after, filter, metric) {
     regressed: regressed.sort(codePointOrder), fixed: fixed.sort(codePointOrder)};
 }
 
-if (typeof module !== "undefined") module.exports = {readRun, compareRuns};
+async function readProtection(file) {
+  let text;
+  try { text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()); }
+  catch { throw Error("Could not read the protection file as UTF-8."); }
+  let policy;
+  try { policy = JSON.parse(text); } catch { throw Error("Invalid JSON in the protection file."); }
+  if (!policy || Array.isArray(policy) || typeof policy !== "object" ||
+      numericTokens(text).get("version") !== "1") throw Error("Expected a version 1 protection file.");
+  const lm = policy.format === "lm-eval";
+  if (!lm && !["native", "aya-demo"].includes(policy.format)) throw Error("Unknown protection file format.");
+  const keys = lm ? ["version","format","cases","metric","filter"] : ["version","format","cases"];
+  if (Object.keys(policy).length !== keys.length || !keys.every(key => Object.hasOwn(policy,key)))
+    throw Error("Unexpected or missing protection file fields.");
+  if (lm && (!printable(policy.metric) || !printable(policy.filter))) throw Error("Invalid saved metric or filter.");
+  if (!policy.cases || Array.isArray(policy.cases) || typeof policy.cases !== "object" || !Object.keys(policy.cases).length)
+    throw Error("The protection file must include at least one case.");
+  for (const [id, hash] of Object.entries(policy.cases)) {
+    if (!printable(id)) throw Error("Invalid protected case ID.");
+    if (lm ? typeof hash !== "string" || !hash.trim() : hash !== null) throw Error("Invalid protected case hash.");
+  }
+  return policy;
+}
+
+function checkProtection(policy, scope, rows) {
+  if (policy.format !== scope.format) throw Error("The protection file belongs to a different input format.");
+  if (policy.metric !== scope.metric || policy.filter !== scope.filter)
+    throw Error("The saved filter or metric differs from this comparison.");
+  const ids = Object.keys(policy.cases);
+  const failed = [];
+  for (const id of ids) {
+    const row = rows.get(id);
+    if (!row) throw Error("Protected case is absent: " + id);
+    if (scope.format === "lm-eval" && policy.cases[id] !== row.hash)
+      throw Error("The doc_hash for case " + id + " differs from the protection file.");
+    if (!row.scores.get(scope.metric || "passed")) failed.push(id);
+  }
+  return {total: ids.length, passed: ids.length - failed.length, failed: failed.sort(codePointOrder)};
+}
+
+if (typeof module !== "undefined") module.exports = {readRun, compareRuns, readProtection, checkProtection};

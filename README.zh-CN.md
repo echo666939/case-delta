@@ -12,7 +12,7 @@ SWE-bench Verified 上，同样搭配 OpenHands，Qwen3-Coder-480B 总共多解�
 
 在公开的 MMLU-ProX 英文计算机科学评测中，Aya Expanse 8B 与 32B 分别答对 145/410 和 203/410 题。总分提高了 14.15 个百分点，但仍有 **34 道原先答对的题变错**，另有 92 道从错变对。[数据与复现方法](case_delta_data/README.md)
 
-[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.4.0/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。习惯命令行的用户可以下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.4.0/case-delta.pyz)，用 Python 3.10+ 运行。
+[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.4.1/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。习惯命令行的用户可以下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.4.1/case-delta.pyz)，用 Python 3.10+ 运行。
 
 ```shell
 python case-delta.pyz --demo --format html -o report.html
@@ -71,7 +71,9 @@ Markdown 默认分别列出前 20 个修复和回归的 ID，可用 `--limit 50`
 
 ## 在 CI 中使用
 
-在离线浏览器版打开一次比较，点 **Protect cases**，勾选候选版本中已经通过、下次必须继续通过的题，再点 **Save protection file**。将清单放入项目的 `eval/protected-cases.json`。下一次比较时运行：
+在离线浏览器版打开一次比较，点 **Protect cases**，勾选下次必须继续通过的题，再点 **Save protection file**，将清单保存到项目的 `eval/protected-cases.json`。
+
+下次选择两份新日志，展开 **Check a saved protection file**，载入上次的清单。报告会列出受保护题目的通过数和失败题号，两次都失败的题也会显示。导出的 HTML 保留这次检查结果。命令行也能执行同一检查：
 
 ```shell
 python case-delta.pyz baseline.jsonl candidate.jsonl --protect eval/protected-cases.json
@@ -82,7 +84,7 @@ python case-delta.pyz baseline.jsonl candidate.jsonl --protect eval/protected-ca
 工作流生成两份结果后，加入以下步骤即可在 GitHub Actions 的 Job Summary 中查看报告。运行器需已提供 Python 3.10+；比较 lm-eval 日志时可以设置 `metric` 和 `filter`。
 
 ```yaml
-- uses: echo666939/case-delta@v0.4.0
+- uses: echo666939/case-delta@v0.4.1
   with:
     baseline: results/baseline.jsonl
     candidate: results/candidate.jsonl

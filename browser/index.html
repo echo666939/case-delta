@@ -23,6 +23,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .controls{border-top:1px solid #dae1d8;margin-top:20px;padding-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .status{font-size:14px;color:#4d6055;overflow-wrap:anywhere}.status.error{color:#962f20}
 #choices{margin-top:18px}
+.policy{margin-top:16px}.policy summary{cursor:pointer}.policy label{margin-top:8px}.policy button{margin-top:6px}
 .example{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px}
 h2{font-size:19px;line-height:1.35}.example p{color:#4d6055;font-size:14px;margin-top:3px}
 .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:9px}
@@ -42,6 +43,9 @@ iframe{display:block;border:0;width:100%;height:calc(100vh - 60px);height:calc(1
 <form class="panel" id="form">
 <div class="fields"><label>Baseline file<input id="baseline" type="file" required></label>
 <label>Candidate file<input id="candidate" type="file" required></label></div>
+<details class="policy"><summary>Check a saved protection file</summary>
+<label>Protection file<input id="policy-file" type="file" accept=".json,application/json"></label>
+<button id="clear-policy" type="button" hidden>Remove protection file</button></details>
 <div id="choices" class="fields" hidden><label>lm-eval filter<select id="filter"></select></label>
 <label>Binary metric<select id="metric"></select></label></div>
 <div class="controls"><button class="primary" id="compare" type="submit" disabled>Compare runs</button>
@@ -55,7 +59,7 @@ iframe{display:block;border:0;width:100%;height:calc(100vh - 60px);height:calc(1
 <button id="back" type="button">Back to files</button><button id="protect" type="button">Protect cases</button><button id="download" type="button" class="primary">Save HTML report</button>
 </nav><iframe id="report" title="Run comparison" sandbox="allow-scripts"></iframe></div>
 <dialog id="picker" aria-labelledby="picker-title"><h2 id="picker-title">Protect passing cases</h2>
-<p>Select cases the next candidate must pass. Save the list for the CLI or GitHub Actions.</p>
+<p>Select cases the next candidate must pass. Open the saved list with your next comparison or use it in CI.</p>
 <label>Search passing IDs<input type="search" id="case-search"></label>
 <div id="case-options"></div><div class="status" id="selection-count" role="status"></div>
 <div class="dialog-actions"><button id="save-list" class="primary" type="button" disabled>Save protection file</button>
