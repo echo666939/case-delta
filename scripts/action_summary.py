@@ -40,6 +40,9 @@ def main() -> int:
         return 2
 
     args = [sys.executable, str(CLI), *paths, "--format", "markdown"]
+    protect = os.environ.get("CASE_DELTA_PROTECT")
+    if protect:
+        args.append("--protect=" + str(workspace / protect))
     for name in ("metric", "filter"):
         value = os.environ.get(f"CASE_DELTA_{name.upper()}", "")
         if value:

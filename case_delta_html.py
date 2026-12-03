@@ -9,14 +9,23 @@ if TYPE_CHECKING:
     from case_delta import Report
 
 
-def html_report(report: "Report", baseline_name: str, candidate_name: str, note: str = "") -> str:
+def html_report(report: "Report", baseline_name: str, candidate_name: str, note: str = "",
+                *, protection: dict | None = None) -> str:
     total = report["cases"]
     before, after = report["baseline_passed"], report["candidate_passed"]
     changes = json.dumps({key: report[key] for key in ("regressed", "fixed")})
     # JSON is embedded in an HTML raw-text element. Escape tag delimiters even
     # when they occur inside a JSON string.
     changes = changes.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    guard = ""
+    if protection:
+        failures = "".join(f"<li><code>{escape(i)}</code></li>" for i in protection["failed"])
+        guard = (f'<section class="panel panel-head"><h2>Protected cases</h2>'
+                 f'<p>{protection["passed"]} of {protection["total"]} passed.</p>'
+                 + (f'<details><summary>Failed protected IDs</summary><ul>{failures}</ul></details>'
+                    if failures else "") + "</section>")
     return PAGE.substitute(
+        protection=guard,
         total=f"{total:,}", baseline=escape(baseline_name), candidate=escape(candidate_name),
         before=f"{before:,}", after=f"{after:,}",
         baseline_rate=f"{100 * before / total:.2f}", candidate_rate=f"{100 * after / total:.2f}",
@@ -101,6 +110,7 @@ td:last-child {width:135px}
  <div class="bar" aria-hidden="true"><span style="width:$candidate_rate%"></span></div></div>
 </div>
 <p class="unchanged">$both_passed passed both runs · $both_failed failed both runs</p>
+$protection
 <section class="panel" aria-labelledby="changes-heading">
  <div class="panel-head"><h2 id="changes-heading">Changed cases</h2>
  <div class="tools"><div class="filters" role="group" aria-label="Outcome">

@@ -94,6 +94,14 @@ class ActionSummaryTests(unittest.TestCase):
         self.assertIn("invalid JSON", result.stderr)
         self.assertEqual(self.summary.read_text(encoding="utf-8"), "Earlier summary.\n")
 
+    def test_workspace_relative_protection_path_through_real_cli(self):
+        policy = self.workspace / "case selection.json"
+        policy.write_text(json.dumps({"version": 1, "format": "native",
+                                     "cases": {"::error::题目 `one`": None}}), encoding="utf-8")
+        result = self.run_action(CASE_DELTA_PROTECT=policy.name)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("0 of 1 passed", self.summary.read_text(encoding="utf-8"))
+
     def test_metric_and_filter_are_passed_as_single_arguments(self):
         metric, filter_name = "exact match; $(echo unsafe)", "filter name `quoted`"
         status, run, stdout, stderr = self.call_main(

@@ -8,7 +8,7 @@ See which benchmark cases improved or regressed between two runs. Compare your o
 
 On 410 English computer science questions from MMLU-ProX, a published Aya Expanse 32B run scored 14.15 percentage points higher than the 8B run. **92 cases improved and 34 previously correct answers regressed.** Open the report to see the case IDs behind the change. [Data and reproduction](case_delta_data/README.md)
 
-[Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.3.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.3.0/case-delta.pyz)
+[Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.4.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.4.0/case-delta.pyz)
 
 ![Case Delta comparing Aya Expanse 8B and 32B, with pass rates and filters for 34 regressions and 92 fixes](docs/report-preview.png)
 
@@ -52,26 +52,40 @@ Markdown shows the first 20 IDs in each outcome by default. Set `--limit N` to c
 
 ## Use in GitHub Actions
 
+### Protect selected cases on your next change
+
+Open a comparison in the offline app. Choose **Protect cases**, select the IDs the candidate must keep passing, and **Save protection file**. Commit the resulting `protected-cases.json` alongside your evaluation. To check a later run:
+
+```sh
+python case-delta.pyz baseline.jsonl candidate.jsonl --protect protected-cases.json
+```
+
+Every selected case must pass in the candidate, even if it already failed in the baseline. Other regressions still appear in the report. Missing cases or changed lm-eval document hashes invalidate the comparison. An lm-eval file remembers its metric and filter. For native JSONL, use stable IDs within the same suite. Lists from **Open example** are scoped to `--demo`. [Worked example with two Django cases](examples/swebench/#protect-a-fixed-case-on-the-next-run)
+
+### Add the check to a workflow
+
 Add this step after your workflow produces both files, on a runner with Python 3.10+ available as `python`. Paths are relative to the checked-out workspace. Use the optional `metric` and `filter` inputs for lm-eval logs.
 
 ```yaml
 - name: Compare evaluation results
-  uses: echo666939/case-delta@v0.3.0
+  uses: echo666939/case-delta@v0.4.0
   with:
     baseline: results/baseline.jsonl
     candidate: results/candidate.jsonl
-    fail-on-regression: 'true'
+    protect: eval/protected-cases.json
 ```
 
-The action writes a Markdown job summary even when a regression fails the step. Outside Actions, pass `--fail-on-regression` to get the same exit behavior.
+The action writes a Markdown job summary even when a protected case fails. To gate on every regression, set `fail-on-regression: 'true'` or use `--fail-on-regression` in the CLI. Both gates can run together.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | Valid comparison |
-| 1 | At least one regression, with the regression gate enabled |
+| 1 | A protected candidate case failed, or the enabled all-regressions gate failed |
 | 2 | Invalid inputs, options, or report destination |
 
 ## Development
+
+If you try this on a project, you can [share a run or request help](https://github.com/echo666939/case-delta/issues/new?template=project-run.yml) using a public workflow link or a short description. A later run can go in the same thread.
 
 ```sh
 python -m unittest discover -s tests -v

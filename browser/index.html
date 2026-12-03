@@ -26,6 +26,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .example{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px}
 h2{font-size:19px;line-height:1.35}.example p{color:#4d6055;font-size:14px;margin-top:3px}
 .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:9px}
+.actions{flex-wrap:wrap}
+dialog{width:min(32rem,calc(100% - 24px));max-height:85vh;overflow:auto;border:1px solid #a5b5a7;border-radius:12px;padding:20px;color:#19251f}
+dialog::backdrop{background:#17291e78}dialog p{margin:6px 0 14px}
+dialog input[type=search]{width:100%;padding:8px;border:1px solid #a5b5a7;border-radius:6px;font:inherit}
+#case-options{max-height:32vh;overflow:auto;margin:10px 0;border-block:1px solid #dae1d8}
+#case-options label{display:flex;align-items:center;gap:9px;padding:5px;font-weight:400;overflow-wrap:anywhere}
+.dialog-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 iframe{display:block;border:0;width:100%;height:calc(100vh - 60px);height:calc(100dvh - 60px);background:#f3f5ef}
 [hidden]{display:none!important}@media(max-width:580px){.fields{grid-template-columns:1fr}.brand,main,.actions{padding-inline:16px}.controls{align-items:flex-start}.example{align-items:flex-start}}
 </style></head>
@@ -45,8 +52,14 @@ iframe{display:block;border:0;width:100%;height:calc(100vh - 60px);height:calc(1
 <noscript><p>Enable JavaScript to compare local files.</p></noscript>
 </main></div>
 <div id="review" hidden><nav class="actions" aria-label="Report actions">
-<button id="back" type="button">Back to files</button><button id="download" type="button" class="primary">Save HTML report</button>
+<button id="back" type="button">Back to files</button><button id="protect" type="button">Protect cases</button><button id="download" type="button" class="primary">Save HTML report</button>
 </nav><iframe id="report" title="Run comparison" sandbox="allow-scripts"></iframe></div>
+<dialog id="picker" aria-labelledby="picker-title"><h2 id="picker-title">Protect passing cases</h2>
+<p>Select cases the next candidate must pass. Save the list for the CLI or GitHub Actions.</p>
+<label>Search passing IDs<input type="search" id="case-search"></label>
+<div id="case-options"></div><div class="status" id="selection-count" role="status"></div>
+<div class="dialog-actions"><button id="save-list" class="primary" type="button" disabled>Save protection file</button>
+<button id="close-picker" type="button">Close</button></div></dialog>
 <script id="assets" type="application/json"><!--DATA--></script>
 <script><!--PARSER--></script>
 <script><!--UI--></script></body></html>

@@ -3,7 +3,8 @@ const get = id => document.getElementById(id);
 const assets = JSON.parse(get("assets").textContent);
 const files = ["baseline", "candidate"];
 const runs = new Map(), problems = new Map();
-let output = "", returnFocus;
+let output = "", returnFocus, protectionSource;
+const selected = new Set();
 function message(text, error = false) {
   get("status").textContent = text;
   get("status").classList.toggle("error", error);
@@ -74,14 +75,17 @@ function renderReport(r, baseline, candidate, note) {
     delta: (r.delta_pp >= 0 ? "+" : "") + r.delta_pp.toFixed(2),
     fixed: count(r.fixed.length), regressed: count(r.regressed.length),
     changed: count(r.fixed.length + r.regressed.length), both_passed: count(r.both_passed),
-    both_failed: count(r.both_failed), changes, note: note ? '<footer class="source">' + htmlText(note) + "</footer>" : ""};
+    both_failed: count(r.both_failed), changes, protection: "", note: note ? '<footer class="source">' + htmlText(note) + "</footer>" : ""};
   return assets.template.replace(/\$(\w+)/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) throw Error("Unknown report field: " + key);
     return fields[key];
   });
 }
-function show(html, trigger) {
+function show(html, trigger, source) {
   output = html;
+  protectionSource = source;
+  selected.clear();
+  get("protect").disabled = !source.cases.size;
   returnFocus = trigger;
   get("report").srcdoc = html;
   get("setup").hidden = true;
@@ -97,22 +101,72 @@ get("form").addEventListener("submit", event => {
   try {
     const result = compareRuns(a, b, filter, metric);
     const note = isLm ? "lm-eval metric " + metric + " · filter " + filter : "";
-    show(renderReport(result, get("baseline").files[0].name, get("candidate").files[0].name, note), get("compare"));
+    const cases = new Map();
+    for (const [id, row] of b.groups.get(filter).cases) {
+      if (row.scores.get(metric)) cases.set(id, isLm ? row.hash : null);
+    }
+    const scope = isLm ? {format: "lm-eval", metric, filter} : {format: "native"};
+    show(renderReport(result, get("baseline").files[0].name, get("candidate").files[0].name, note),
+      get("compare"), {scope, cases});
   } catch (error) { message(error.message, true); }
 });
-get("demo").addEventListener("click", () => show(assets.demo, get("demo")));
+get("demo").addEventListener("click", () => show(assets.demo, get("demo"),
+  {scope: {format: "aya-demo"}, cases: new Map(assets.demoPassed.map(id => [id, null]))}));
 get("back").addEventListener("click", () => {
   get("review").hidden = true;
   get("setup").hidden = false;
   get("report").removeAttribute("srcdoc");
   output = "";
+  protectionSource = undefined;
+  selected.clear();
   returnFocus.focus();
 });
-get("download").addEventListener("click", () => {
-  const url = URL.createObjectURL(new Blob([output], {type:"text/html;charset=utf-8"}));
+function download(contents, type, filename) {
+  const url = URL.createObjectURL(new Blob([contents], {type}));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "case-delta-report.html";
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+get("download").addEventListener("click", () => download(output, "text/html;charset=utf-8", "case-delta-report.html"));
+
+function drawCases() {
+  const list = get("case-options");
+  list.replaceChildren();
+  const query = get("case-search").value.toLowerCase();
+  const matches = [...protectionSource.cases.keys()].filter(id => id.toLowerCase().includes(query)).sort(codePointOrder);
+  const shown = matches.slice(0, 80);
+  function updateCount() {
+    get("selection-count").textContent = selected.size + " selected · " + shown.length + " of " + matches.length +
+      " matches shown." + (matches.length > shown.length ? " Refine the search to see more." : "");
+    get("save-list").disabled = !selected.size;
+  }
+  for (const id of shown) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = selected.has(id);
+    input.addEventListener("change", () => {
+      if (input.checked) selected.add(id); else selected.delete(id);
+      updateCount();
+    });
+    label.append(input, document.createTextNode(id));
+    list.append(label);
+  }
+  updateCount();
+}
+get("protect").addEventListener("click", () => {
+  get("case-search").value = "";
+  drawCases();
+  get("picker").showModal();
+  get("case-search").focus();
+});
+get("case-search").addEventListener("input", drawCases);
+get("close-picker").addEventListener("click", () => get("picker").close());
+get("save-list").addEventListener("click", () => {
+  const ids = [...selected].sort(codePointOrder);
+  const cases = Object.fromEntries(ids.map(id => [id, protectionSource.cases.get(id)]));
+  const policy = {version: 1, ...protectionSource.scope, cases};
+  download(JSON.stringify(policy, null, 2) + "\n", "application/json", "protected-cases.json");
 });

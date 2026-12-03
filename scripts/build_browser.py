@@ -19,8 +19,10 @@ def build(output: Path) -> None:
     source = ROOT / "browser"
     if output.resolve() == (source / "index.html").resolve():
         raise ValueError("choose a destination other than the source template")
-    demo = html_report(compare(*load_demo()), "Aya Expanse 8B", "Aya Expanse 32B", CREDIT)
-    assets = json.dumps({"template": PAGE.template, "demo": demo}, ensure_ascii=True)
+    before, after = load_demo()
+    demo = html_report(compare(before, after), "Aya Expanse 8B", "Aya Expanse 32B", CREDIT)
+    assets = json.dumps({"template": PAGE.template, "demo": demo,
+                         "demoPassed": [i for i, passed in after.items() if passed]}, ensure_ascii=True)
     assets = assets.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     page = (source / "index.html").read_text(encoding="utf-8")
     for marker, value in (("LICENSE", "<!--\n" + (ROOT / "LICENSE").read_text(encoding="utf-8") + "-->"),

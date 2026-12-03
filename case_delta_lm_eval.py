@@ -103,6 +103,7 @@ def _selected(cases: dict[str, _Sample]) -> dict[str, bool]:
 
 def read_lm_eval_pair(
     baseline: Path, candidate: Path, metric: str, filter_name: str | None = None,
+    *, expected_hashes: dict[str, str] | None = None,
 ) -> tuple[dict[str, bool], dict[str, bool]]:
     """Read and align binary scores for one task, metric, and identical filter.
 
@@ -156,4 +157,6 @@ def read_lm_eval_pair(
                 f"{other.where}: doc_hash differs for doc_id {case_id} "
                 f"from {sample.where}"
             )
+        if expected_hashes and case_id in expected_hashes and sample.doc_hash != expected_hashes[case_id]:
+            raise ValueError(f"{other.where}: doc_hash for case {case_id} differs from the protection file")
     return baseline_scores, candidate_scores

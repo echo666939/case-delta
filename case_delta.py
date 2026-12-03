@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import TypedDict
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 class Report(TypedDict):
     cases: int
@@ -128,6 +128,8 @@ def main() -> int:
                         help="maximum IDs per Markdown list (default: 20)")
     parser.add_argument("--fail-on-regression", action="store_true",
                         help="return status 1 if any previously passing case fails")
+    parser.add_argument("--protect", type=Path, metavar="FILE",
+                        help="require every selected case to pass in the candidate")
     args = parser.parse_args()
     if args.limit < 0:
         parser.error("--limit must be zero or greater")
@@ -136,10 +138,27 @@ def main() -> int:
             parser.error("--demo cannot be combined with input paths, --metric or --filter")
     elif args.baseline is None or args.candidate is None:
         parser.error("provide both baseline and candidate paths, or use --demo")
-    if args.filter is not None and args.metric is None:
-        parser.error("--filter requires --metric")
     note = ""
     try:
+        policy = None
+        protection = None
+        if args.protect:
+            from case_delta_protection import check_candidate, read_protection
+            if args.output and args.output.resolve() == args.protect.resolve():
+                parser.error("--output must be different from the protection file")
+            policy = read_protection(args.protect)
+            if (policy["format"] == "aya-demo") != args.demo:
+                parser.error("use an aya-demo protection file only with --demo")
+            if policy["format"] == "lm-eval":
+                for name in ("metric", "filter"):
+                    supplied = getattr(args, name)
+                    if supplied is not None and supplied != policy[name]:
+                        parser.error(f"--{name} differs from the protection file")
+                    setattr(args, name, policy[name])
+            elif args.metric is not None or args.filter is not None:
+                parser.error("lm-eval logs require an lm-eval protection file")
+        if args.filter is not None and args.metric is None:
+            parser.error("--filter requires --metric")
         if args.demo:
             from case_delta_data import CREDIT, load_demo
             baseline, candidate = load_demo()
@@ -151,20 +170,31 @@ def main() -> int:
             names = (args.baseline.name, args.candidate.name)
             if args.metric is not None:
                 from case_delta_lm_eval import read_lm_eval_pair
-                baseline, candidate = read_lm_eval_pair(args.baseline, args.candidate, args.metric, args.filter)
+                baseline, candidate = read_lm_eval_pair(
+                    args.baseline, args.candidate, args.metric, args.filter,
+                    expected_hashes=policy["cases"] if policy else None,
+                )
                 note = f"lm-eval metric {args.metric}"
                 if args.filter is not None:
                     note += f" · filter {args.filter}"
             else:
                 baseline, candidate = read_run(args.baseline), read_run(args.candidate)
         report = compare(baseline, candidate)
+        if policy:
+            protection = check_candidate(policy, candidate)
         if args.format == "html":
             from case_delta_html import html_report
-            content = html_report(report, *names, note)
+            content = html_report(report, *names, note, protection=protection)
         elif args.format == "json":
-            content = json.dumps(report, indent=2)
+            content = json.dumps({**report, "protection": protection} if protection else report, indent=2)
         else:
             content = markdown(report, args.limit)
+            if protection:
+                content += f"\n\n## Protected cases\n\n{protection['passed']} of {protection['total']} passed."
+                for case_id in protection["failed"][:args.limit]:
+                    content += "\n- Failed: " + code_span(case_id)
+                if len(protection["failed"]) > args.limit:
+                    content += "\n- More failed protected IDs are available in JSON."
             if note:
                 content += "\n\n" + (note if args.demo else code_span(note))
         if args.output:
@@ -173,7 +203,7 @@ def main() -> int:
             print(content)
     except (OSError, ValueError) as exc:
         parser.exit(2, f"case-delta: {exc}\n")
-    return int(args.fail_on_regression and bool(report["regressed"]))
+    return int(bool((args.fail_on_regression and report["regressed"]) or (protection and protection["failed"])))
 
 
 if __name__ == "__main__":

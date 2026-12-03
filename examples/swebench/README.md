@@ -19,6 +19,16 @@ python examples/swebench/reproduce.py qwen-comparison
 
 Use a new or empty output directory. The script downloads two small result manifests, checks their SHA-256 hashes, and uses the shipped Case Delta CLI to compare the paired inputs. Open `qwen-comparison/comparison.html` to filter and search offline. The directory also contains both input JSONL files, the full JSON report and the Markdown case index. To use the released executable, append `--cli path/to/case-delta.pyz`. [Public reproduction workflow](https://github.com/echo666939/case-delta/actions/workflows/swebench.yml)
 
+## Protect a fixed case on the next run
+
+The [example protection file](protected-cases.json) selects two Django cases. Both runs resolved 10097. Only the 480B run resolved 11149. Run the check on the paired output above:
+
+```sh
+python case_delta.py qwen-comparison/Qwen3-Coder-30B-A3B.jsonl qwen-comparison/Qwen3-Coder-480B-A35B.jsonl --protect examples/swebench/protected-cases.json
+```
+
+The protected check passes with the 480B run as candidate despite 11 regressions elsewhere. Swapping the two inputs returns exit code 1 and names 11149. This replays the same published runs in opposite directions.
+
 ## Source records
 
 - [Qwen team's 30B submission](https://github.com/SWE-bench/experiments/tree/40f164d5b8f1d249bf95a6df8b74b577fd8e519d/evaluation/verified/20250805_openhands-Qwen3-Coder-30B-A3B-Instruct)

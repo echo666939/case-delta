@@ -12,7 +12,7 @@ SWE-bench Verified 上，同样搭配 OpenHands，Qwen3-Coder-480B 总共多解�
 
 在公开的 MMLU-ProX 英文计算机科学评测中，Aya Expanse 8B 与 32B 分别答对 145/410 和 203/410 题。总分提高了 14.15 个百分点，但仍有 **34 道原先答对的题变错**，另有 92 道从错变对。[数据与复现方法](case_delta_data/README.md)
 
-[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.3.0/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。习惯命令行的用户可以下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.3.0/case-delta.pyz)，用 Python 3.10+ 运行。
+[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.4.0/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。习惯命令行的用户可以下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.4.0/case-delta.pyz)，用 Python 3.10+ 运行。
 
 ```shell
 python case-delta.pyz --demo --format html -o report.html
@@ -71,14 +71,22 @@ Markdown 默认分别列出前 20 个修复和回归的 ID，可用 `--limit 50`
 
 ## 在 CI 中使用
 
+在离线浏览器版打开一次比较，点 **Protect cases**，勾选候选版本中已经通过、下次必须继续通过的题，再点 **Save protection file**。将清单放入项目的 `eval/protected-cases.json`。下一次比较时运行：
+
+```shell
+python case-delta.pyz baseline.jsonl candidate.jsonl --protect eval/protected-cases.json
+```
+
+清单里的题只要在候选版本中失败，检查就会失败，包括基线也答错的题。其他退步题仍会出现在报告里。缺少受保护的题会报告输入错误。lm-eval 清单会校验题目哈希、指标和过滤器。原生 JSONL 依靠同一套评测里的稳定题号。内置演示导出的清单适用于 `--demo`。[两个 Django 用例的完整示范](examples/swebench/#protect-a-fixed-case-on-the-next-run)
+
 工作流生成两份结果后，加入以下步骤即可在 GitHub Actions 的 Job Summary 中查看报告。运行器需已提供 Python 3.10+；比较 lm-eval 日志时可以设置 `metric` 和 `filter`。
 
 ```yaml
-- uses: echo666939/case-delta@v0.3.0
+- uses: echo666939/case-delta@v0.4.0
   with:
     baseline: results/baseline.jsonl
     candidate: results/candidate.jsonl
-    fail-on-regression: 'true'
+    protect: eval/protected-cases.json
 ```
 
 ```shell
@@ -88,10 +96,12 @@ python case_delta.py baseline.jsonl candidate.jsonl --fail-on-regression
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 比较成功 |
-| `1` | 启用了 `--fail-on-regression`，且至少一个原先通过的用例退步。即使总分上升也会触发 |
+| `1` | 候选版本有受保护用例失败，或启用的全量回归检查发现退步 |
 | `2` | 参数、文件或数据有误。诊断写入标准错误 |
 
 ## 开发与许可
+
+如果在自己的项目试用，可以[记录使用结果或反馈接入问题](https://github.com/echo666939/case-delta/issues/new?template=project-run.yml)。提供公开运行链接或简短说明即可，下次使用可更新同一条记录。
 
 运行 `python -m unittest discover -s tests -v` 可执行测试。测试覆盖命令行、输入校验、Unicode 以及四道题在两次实验中的全部 256 种结果组合。
 

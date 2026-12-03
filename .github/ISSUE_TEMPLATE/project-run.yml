@@ -1,0 +1,20 @@
+name: Share a project run or get integration help
+description: Record a comparison or ask about an obstacle using Case Delta with your own evaluation.
+title: "[Project run] "
+body:
+  - type: textarea
+    id: comparison
+    attributes:
+      label: What did you compare?
+      description: A task name, the change you evaluated and the outcome are enough. Keep private logs, credentials and personal information on your device.
+    validations:
+      required: true
+  - type: input
+    id: evidence
+    attributes:
+      label: Public project, run or commit link (optional)
+  - type: textarea
+    id: followup
+    attributes:
+      label: What happened next? (optional)
+      description: Share an integration question, a case you decided to protect, or the next change you checked. You can also update this thread after a later run.

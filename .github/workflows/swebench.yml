@@ -34,3 +34,9 @@ jobs:
         with:
           baseline: ${{ runner.temp }}/qwen/Qwen3-Coder-30B-A3B.jsonl
           candidate: ${{ runner.temp }}/qwen/Qwen3-Coder-480B-A35B.jsonl
+      - name: Require two selected Django cases to pass
+        uses: ./
+        with:
+          baseline: ${{ runner.temp }}/qwen/Qwen3-Coder-30B-A3B.jsonl
+          candidate: ${{ runner.temp }}/qwen/Qwen3-Coder-480B-A35B.jsonl
+          protect: examples/swebench/protected-cases.json

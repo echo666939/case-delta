@@ -7,7 +7,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "case_delta.py", "case_delta_lm_eval.py", "case_delta_html.py",
+    "case_delta.py", "case_delta_lm_eval.py", "case_delta_html.py", "case_delta_protection.py",
     "case_delta_data/__init__.py", "case_delta_data/paired.csv",
     "case_delta_data/README.md", "LICENSE",
 )
