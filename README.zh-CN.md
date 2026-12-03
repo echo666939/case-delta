@@ -4,6 +4,8 @@
 
 Case Delta 逐题对比两次评测，支持自己的 JSONL 和 lm-evaluation-harness 逐样本日志。Python 3.10+ 即可运行。
 
+SWE-bench Verified 上，同样搭配 OpenHands，Qwen3-Coder-480B 总共多解了 90 题，却漏掉了 30B 已经解出的 11 题，其中 8 题来自 Django。可以直接在 GitHub 查看[11 道退步题和 101 道新增解答](examples/swebench/cases.md)，或[用官方记录复现](examples/swebench/)。
+
 ## 先看一次真实比较
 
 在公开的 MMLU-ProX 英文计算机科学评测中，Aya Expanse 8B 与 32B 分别答对 145/410 和 203/410 题。总分提高了 14.15 个百分点，但仍有 **34 道原先答对的题变错**，另有 92 道从错变对。[数据与复现方法](case_delta_data/README.md)

@@ -1,0 +1,36 @@
+name: Reproduce SWE-bench comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'examples/swebench/**'
+      - 'case_delta*.py'
+      - '.github/workflows/swebench.yml'
+  pull_request:
+    paths:
+      - 'examples/swebench/**'
+      - 'case_delta*.py'
+      - '.github/workflows/swebench.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Rebuild the comparison from the two published results
+        run: python examples/swebench/reproduce.py "$RUNNER_TEMP/qwen"
+      - name: Verify all published case links and counts
+        run: diff -u examples/swebench/cases.md "$RUNNER_TEMP/qwen/cases.md"
+      - name: Summarize the two runs with the released Case Delta action
+        uses: echo666939/case-delta@647f59a4752b654add454bb376fb4effb17e5367 # v0.2.0
+        with:
+          baseline: ${{ runner.temp }}/qwen/Qwen3-Coder-30B-A3B.jsonl
+          candidate: ${{ runner.temp }}/qwen/Qwen3-Coder-480B-A35B.jsonl

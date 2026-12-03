@@ -3,4 +3,5 @@
 *.jsonl text eol=lf
 *.md text eol=lf
 *.csv text eol=lf
+examples/swebench/verified-ids.txt text eol=lf
 LICENSE text eol=lf

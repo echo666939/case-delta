@@ -2,6 +2,8 @@
 
 See which benchmark cases improved or regressed between two runs. Compare your own JSONL or read `lm-evaluation-harness --log_samples` output directly. Runs locally on Python 3.10+ with zero third-party dependencies. [简体中文](README.zh-CN.md)
 
+**Read a real comparison on GitHub.** On SWE-bench Verified, Qwen3-Coder-480B solved 90 more cases overall than 30B with OpenHands. It still missed 11 cases the smaller model solved. [Explore the 11 regressions and 101 gains](examples/swebench/cases.md) · [Reproduce from the published results](examples/swebench/)
+
 On 410 English computer science questions from MMLU-ProX, a published Aya Expanse 32B run scored 14.15 percentage points higher than the 8B run. **92 cases improved and 34 previously correct answers regressed.** Open the report to see the case IDs behind the change. [Data and reproduction](case_delta_data/README.md)
 
 [Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.2.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.2.0/case-delta.pyz)
