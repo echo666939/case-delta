@@ -1,64 +1,77 @@
 # Case Delta
 
-Compare two benchmark runs by case ID and see which cases changed, even when the overall pass rate stays the same. Case Delta reads local JSONL files and writes Markdown or JSON. It uses only the Python standard library.
+See which benchmark cases improved or regressed between two runs. Compare your own JSONL or read `lm-evaluation-harness --log_samples` output directly. Runs locally on Python 3.10+ with zero third-party dependencies. [简体中文](README.zh-CN.md)
 
-两版模型都答对了 50% 的题，答对的是同一批吗？Case Delta 把两次实验按题目 ID 对齐，列出从错变对、从对变错的题目。如果输入的题目集合不同，它会指出差异，方便你先检查漏测或抽样问题。
+On 410 English computer science questions from MMLU-ProX, a published Aya Expanse 32B run scored 14.15 percentage points higher than the 8B run. **92 cases improved and 34 previously correct answers regressed.** Open the report to see the case IDs behind the change. [Data and reproduction](case_delta_data/README.md)
 
-## 跑一个例子
+[Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.2.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.2.0/case-delta.pyz)
 
-在 Python 3.10 或更高版本中，从仓库根目录运行：
+![Case Delta comparing Aya Expanse 8B and 32B, with pass rates and filters for 34 regressions and 92 fixes](docs/report-preview.png)
 
-```shell
-python case_delta.py examples/baseline.jsonl examples/candidate.jsonl
+## Try it
+
+Download `case-delta.pyz` from the link above. The demo data travels with it.
+
+```sh
+python case-delta.pyz --demo --format html -o report.html
 ```
 
-示例是四个虚构的 CSV 测试用例。新版修好了带引号的逗号，却弄坏了转义引号。只看总分会错过这次回归。
+Open `report.html` in a browser. Search IDs, filter fixes or regressions, and page through results offline. You can send the HTML file to someone who has no Python installation.
 
-| 结果 | 示例输出 |
+From a source checkout, use `python case_delta.py` in place of `python case-delta.pyz`.
+
+## Compare lm-eval logs
+
+Pass one `samples_*.jsonl` file per run for the same task. Select a per-case binary metric such as `acc` or `exact_match`. If the logs contain multiple filters, select one by name. [Upstream logging options](https://github.com/EleutherAI/lm-evaluation-harness/blob/main/docs/interface.md)
+
+```sh
+python case-delta.pyz old.jsonl new.jsonl --metric exact_match --filter custom-extract --format html -o review.html
+```
+
+Case Delta pairs rows by `doc_id` and checks their logged `doc_hash`. It reports an error for missing IDs, changed hashes or ambiguous filters. The selected scores must be booleans or numeric 0/1. Older logs without document hashes and aggregate-only result files are unsupported. Reports include case IDs and outcomes. Prompts, responses and targets stay out of the report.
+
+## Compare results from any harness
+
+Write one UTF-8 JSON object per line in each file. Use a unique string `id` and a boolean `passed`. The files may have different row orders. Both must contain the same set of case IDs.
+
+```jsonl
+{"id":"csv/quoted-comma","passed":true}
+{"id":"csv/escaped-quote","passed":false}
+```
+
+```sh
+python case-delta.pyz baseline.jsonl candidate.jsonl
+python case-delta.pyz baseline.jsonl candidate.jsonl --format json -o changes.json
+```
+
+Markdown shows the first 20 IDs in each outcome by default. Set `--limit N` to change that. JSON includes the full sorted lists, both pass counts and the percentage-point change. A pair of four-case inputs is included in [examples](examples).
+
+## Use in GitHub Actions
+
+Add this step after your workflow produces both files, on a runner with Python 3.10+ available as `python`. Paths are relative to the checked-out workspace. Use the optional `metric` and `filter` inputs for lm-eval logs.
+
+```yaml
+- name: Compare evaluation results
+  uses: echo666939/case-delta@v0.2.0
+  with:
+    baseline: results/baseline.jsonl
+    candidate: results/candidate.jsonl
+    fail-on-regression: 'true'
+```
+
+The action writes a Markdown job summary even when a regression fails the step. Outside Actions, pass `--fail-on-regression` to get the same exit behavior.
+
+| Exit | Meaning |
 | --- | --- |
-| 基线 → 新版 | 2/4 → 2/4 |
-| 从失败变为通过 | `csv/quoted-comma` |
-| 从通过变为失败 | `csv/escaped-quote` |
-| 两次都通过 / 两次都失败 | 1 / 1 |
+| 0 | Valid comparison |
+| 1 | At least one regression, with the regression gate enabled |
+| 2 | Invalid inputs, options, or report destination |
 
-一次实际验证使用了 [python-unidiff 的路径解析修复](https://github.com/matiasb/python-unidiff/pull/161)。用 Git 分别为 `plain.txt` 和 `a b/c.txt` 生成修改记录，再交给修复前后的解析器。Case Delta 从两份结果中找出了唯一变化的用例 `a b/c.txt`，通过数从 1/2 变为 2/2。
+## Development
 
-## 用自己的实验结果
-
-每次实验导出一个 UTF-8 JSONL 文件，每行一条结果。工具只需要两个字段：
-
-```json
-{"id":"math/001","passed":true}
-{"id":"math/002","passed":false}
+```sh
+python -m unittest discover -s tests -v
+python scripts/build_release.py case-delta.pyz
 ```
 
-- `id` 是唯一的、可打印的非空白字符串。两份文件使用同一组 ID，行顺序可以不同。
-- `passed` 是 JSON 布尔值，由你的评测程序给出。可以保留耗时、模型名等其他字段，它们不参与比较。
-- 支持空行、Windows 换行和 UTF-8 BOM。空数据集、重复 ID、非法记录和题目集合不匹配都会返回输入错误。
-
-把 Markdown 报告写入文件，或导出完整 JSON 供其他程序读取：
-
-```shell
-python case_delta.py baseline.jsonl candidate.jsonl > report.md
-python case_delta.py baseline.jsonl candidate.jsonl --format json > changes.json
-```
-
-Markdown 默认分别列出前 20 个修复和回归的 ID，可用 `--limit 50` 调整。JSON 始终包含完整列表，按 ID 排序。`delta_pp` 表示新版通过率减去基线通过率的**百分点**差值。
-
-## 在 CI 中使用
-
-```shell
-python case_delta.py baseline.jsonl candidate.jsonl --fail-on-regression
-```
-
-| 退出码 | 含义 |
-| --- | --- |
-| `0` | 比较成功 |
-| `1` | 启用了 `--fail-on-regression`，且至少一个原先通过的用例退步。即使总分上升也会触发 |
-| `2` | 参数、文件或数据有误。诊断写入标准错误 |
-
-## 开发与许可
-
-运行 `python -m unittest discover -s tests -v` 可执行测试。测试覆盖命令行、输入校验、Unicode 以及四道题在两次实验中的全部 256 种结果组合。
-
-[MIT License](LICENSE)
+For an unsupported result format, [open an issue](https://github.com/echo666939/case-delta/issues) with a tiny anonymized baseline, candidate and the change you expect to see. Software is [MIT licensed](LICENSE). The bundled evaluation data uses [CC BY 4.0](case_delta_data/README.md).

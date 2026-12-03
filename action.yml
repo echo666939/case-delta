@@ -1,0 +1,32 @@
+name: Case Delta
+description: Compare benchmark runs and add their Markdown report to the job summary.
+inputs:
+  baseline:
+    description: Baseline results path, absolute or relative to GITHUB_WORKSPACE.
+    required: true
+  candidate:
+    description: Candidate results path, absolute or relative to GITHUB_WORKSPACE.
+    required: true
+  metric:
+    description: Metric name for lm-eval sample logs.
+    required: false
+  filter:
+    description: Filter name for lm-eval sample logs.
+    required: false
+  fail-on-regression:
+    description: Return status 1 when a previously passing case fails.
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Compare runs and write summary
+      shell: bash
+      env:
+        CASE_DELTA_ACTION_PATH: ${{ github.action_path }}
+        CASE_DELTA_BASELINE: ${{ inputs.baseline }}
+        CASE_DELTA_CANDIDATE: ${{ inputs.candidate }}
+        CASE_DELTA_METRIC: ${{ inputs.metric }}
+        CASE_DELTA_FILTER: ${{ inputs.filter }}
+        CASE_DELTA_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+      run: python "$CASE_DELTA_ACTION_PATH/scripts/action_summary.py"

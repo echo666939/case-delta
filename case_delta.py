@@ -1,12 +1,15 @@
-"""Compare two JSONL benchmark runs by case ID. Requires Python 3.10+."""
+"""Compare two benchmark runs by case ID. Requires Python 3.10+."""
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import TypedDict
 
+VERSION = "0.2.0"
 
 class Report(TypedDict):
     cases: int
@@ -96,11 +99,31 @@ def markdown(report: Report, limit: int) -> str:
     return "\n".join(lines)
 
 
+def write_report(path: Path, content: str) -> None:
+    """Replace a report only after its full UTF-8 contents have been written."""
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False,
+        ) as file:
+            temp_path = Path(file.name)
+            file.write(content + "\n")
+        os.replace(temp_path, path)
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("baseline", type=Path, help="original JSONL results")
-    parser.add_argument("candidate", type=Path, help="new JSONL results")
-    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    parser.add_argument("baseline", nargs="?", type=Path, help="original JSONL results")
+    parser.add_argument("candidate", nargs="?", type=Path, help="new JSONL results")
+    parser.add_argument("--demo", action="store_true", help="compare the bundled Aya evaluation runs")
+    parser.add_argument("--version", action="version", version=f"Case Delta {VERSION}")
+    parser.add_argument("--metric", help="read lm-eval --log_samples files with this binary metric")
+    parser.add_argument("--filter", help="select one named lm-eval filter from both runs")
+    parser.add_argument("--format", choices=("markdown", "json", "html"), default="markdown")
+    parser.add_argument("-o", "--output", type=Path, help="write a UTF-8 report to this file")
     parser.add_argument("--limit", type=int, default=20, metavar="N",
                         help="maximum IDs per Markdown list (default: 20)")
     parser.add_argument("--fail-on-regression", action="store_true",
@@ -108,14 +131,48 @@ def main() -> int:
     args = parser.parse_args()
     if args.limit < 0:
         parser.error("--limit must be zero or greater")
+    if args.demo:
+        if any(x is not None for x in (args.baseline, args.candidate, args.metric, args.filter)):
+            parser.error("--demo cannot be combined with input paths, --metric or --filter")
+    elif args.baseline is None or args.candidate is None:
+        parser.error("provide both baseline and candidate paths, or use --demo")
+    if args.filter is not None and args.metric is None:
+        parser.error("--filter requires --metric")
+    note = ""
     try:
-        report = compare(read_run(args.baseline), read_run(args.candidate))
+        if args.demo:
+            from case_delta_data import CREDIT, load_demo
+            baseline, candidate = load_demo()
+            names = ("Aya Expanse 8B", "Aya Expanse 32B")
+            note = CREDIT
+        else:
+            if args.output and any(args.output.resolve() == p.resolve() for p in (args.baseline, args.candidate)):
+                parser.error("--output must be different from both input files")
+            names = (args.baseline.name, args.candidate.name)
+            if args.metric is not None:
+                from case_delta_lm_eval import read_lm_eval_pair
+                baseline, candidate = read_lm_eval_pair(args.baseline, args.candidate, args.metric, args.filter)
+                note = f"lm-eval metric {args.metric}"
+                if args.filter is not None:
+                    note += f" · filter {args.filter}"
+            else:
+                baseline, candidate = read_run(args.baseline), read_run(args.candidate)
+        report = compare(baseline, candidate)
+        if args.format == "html":
+            from case_delta_html import html_report
+            content = html_report(report, *names, note)
+        elif args.format == "json":
+            content = json.dumps(report, indent=2)
+        else:
+            content = markdown(report, args.limit)
+            if note:
+                content += "\n\n" + (note if args.demo else code_span(note))
+        if args.output:
+            write_report(args.output, content)
+        else:
+            print(content)
     except (OSError, ValueError) as exc:
         parser.exit(2, f"case-delta: {exc}\n")
-    if args.format == "json":
-        print(json.dumps(report, indent=2))
-    else:
-        print(markdown(report, args.limit))
     return int(args.fail_on_regression and bool(report["regressed"]))
 
 
