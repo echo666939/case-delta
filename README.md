@@ -38,6 +38,8 @@ Case Delta pairs rows by `doc_id` and checks their logged `doc_hash`. It reports
 
 Write one UTF-8 JSON object per line in each file. Use a unique string `id` and a boolean `passed`. The files may have different row orders. Both must contain the same set of case IDs.
 
+If your suite evolves, check what each ID meant in both runs. On AggieFlow, 11 of 21 newly passing IDs had edited question definitions. The example reconstructs both versions and lists which cases can be compared. [Replay the two releases](examples/aggieflow/)
+
 ```jsonl
 {"id":"csv/quoted-comma","passed":true}
 {"id":"csv/escaped-quote","passed":false}

@@ -52,7 +52,7 @@ class ActionSummaryTests(unittest.TestCase):
 
     def call_main(self, run_result=None, **changes):
         stdout, stderr = io.StringIO(), io.StringIO()
-        with mock.patch.dict(os.environ, {**self.env, **changes}, clear=True), \
+        with mock.patch.object(action_summary.os, "environ", {**self.env, **changes}), \
                 mock.patch.object(action_summary.subprocess, "run") as run, \
                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             run.return_value = run_result or subprocess.CompletedProcess([], 0, "# Report\n", "")

@@ -49,6 +49,8 @@ python case_delta.py examples/baseline.jsonl examples/candidate.jsonl
 
 ## 用自己的实验结果
 
+如果题库也在更新，同一题号的参考答案或评分要求可能已经改变。我们核对了 AggieFlow 的两次公开评测，21 道从错变对的题里有 11 道改过定义。示例会列出改题，并为下一次评测生成可以直接比较的题号清单。[复现这两次评测](examples/aggieflow/)
+
 每次实验导出一个 UTF-8 JSONL 文件，每行一条结果。工具只需要两个字段：
 
 ```json
