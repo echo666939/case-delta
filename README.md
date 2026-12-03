@@ -1,18 +1,20 @@
 # Case Delta
 
-See which benchmark cases improved or regressed between two runs. Compare your own JSONL or read `lm-evaluation-harness --log_samples` output directly. Runs locally on Python 3.10+ with zero third-party dependencies. [简体中文](README.zh-CN.md)
+See which benchmark cases improved or regressed between two runs. Compare your own JSONL or read `lm-evaluation-harness --log_samples` output directly, in a browser or with the Python CLI. [简体中文](README.zh-CN.md)
+
+**[Download the offline browser app](https://github.com/echo666939/case-delta/releases/latest/download/case-delta.html)** and open the file in a modern browser. Choose two local logs or click **Open example**. The app detects the format and lists compatible filters and binary metrics. **Save HTML report** exports the counts, filenames and changed case IDs. The input logs stay on your device.
 
 **Read a real comparison on GitHub.** On SWE-bench Verified, Qwen3-Coder-480B solved 90 more cases overall than 30B with OpenHands. It still missed 11 cases the smaller model solved. [Explore the 11 regressions and 101 gains](examples/swebench/cases.md) · [Reproduce from the published results](examples/swebench/)
 
 On 410 English computer science questions from MMLU-ProX, a published Aya Expanse 32B run scored 14.15 percentage points higher than the 8B run. **92 cases improved and 34 previously correct answers regressed.** Open the report to see the case IDs behind the change. [Data and reproduction](case_delta_data/README.md)
 
-[Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.2.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.2.0/case-delta.pyz)
+[Download the example HTML report](https://github.com/echo666939/case-delta/releases/download/v0.3.0/aya-comparison.html) · [Download the single-file CLI](https://github.com/echo666939/case-delta/releases/download/v0.3.0/case-delta.pyz)
 
 ![Case Delta comparing Aya Expanse 8B and 32B, with pass rates and filters for 34 regressions and 92 fixes](docs/report-preview.png)
 
-## Try it
+## Use the CLI
 
-Download `case-delta.pyz` from the link above. The demo data travels with it.
+Download `case-delta.pyz` from the link above and use Python 3.10+. The demo data travels with it.
 
 ```sh
 python case-delta.pyz --demo --format html -o report.html
@@ -54,7 +56,7 @@ Add this step after your workflow produces both files, on a runner with Python 3
 
 ```yaml
 - name: Compare evaluation results
-  uses: echo666939/case-delta@v0.2.0
+  uses: echo666939/case-delta@v0.3.0
   with:
     baseline: results/baseline.jsonl
     candidate: results/candidate.jsonl
@@ -73,7 +75,9 @@ The action writes a Markdown job summary even when a regression fails the step. 
 
 ```sh
 python -m unittest discover -s tests -v
+node --test tests/browser_compare.test.cjs
 python scripts/build_release.py case-delta.pyz
+python scripts/build_browser.py case-delta.html
 ```
 
 For an unsupported result format, [open an issue](https://github.com/echo666939/case-delta/issues) with a tiny anonymized baseline, candidate and the change you expect to see. Software is [MIT licensed](LICENSE). The bundled evaluation data uses [CC BY 4.0](case_delta_data/README.md).

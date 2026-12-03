@@ -1,0 +1,52 @@
+<!doctype html>
+<!--LICENSE-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Compare two runs · Case Delta</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;color:#19251f;background:#f3f5ef;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+body{margin:0}.mast{background:#17291e;color:#f5fbf3}.brand,main,.actions{max-width:900px;margin:auto;padding-inline:24px}
+.brand{height:56px;display:flex;gap:10px;align-items:center;font-weight:650;font-size:19px}
+.mark{border:1px solid #92b3a0;border-radius:5px;width:29px;height:29px;display:grid;place-items:center;color:#d5f6c6;font:22px/1 Georgia,serif}
+main{padding-block:clamp(30px,6vh,62px)}h1,h2,p{margin:0}
+h1{font:normal clamp(38px,6vw,58px)/1.07 Georgia,serif;letter-spacing:-.04em}
+.intro{color:#495d51;margin:12px 0 26px;max-width:60ch}
+.panel{background:white;border:1px solid #cad6ca;border-radius:12px;padding:clamp(16px,3vw,26px)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+label{display:block;font-weight:650}input,select,button{font:inherit}
+input[type=file],select{display:block;margin-top:7px;width:100%;min-width:0;border:1px solid #a5b5a7;background:#fafbf8;border-radius:6px;font-size:14px;padding:9px;color:#223a29}
+input::file-selector-button{border:0;border-radius:4px;background:#e5ede2;color:#203e29;padding:6px 9px;margin-right:8px;cursor:pointer}
+select{background:white;min-height:44px}button{border:1px solid #a5b5a7;border-radius:6px;padding:9px 15px;font-size:14px;cursor:pointer;color:#20362a;background:white;font-weight:600}
+button.primary{background:#244f35;color:white;border-color:#244f35}button:disabled{background:#e8ece6;color:#536358;border-color:#c7cfc5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3974b6;outline-offset:3px}
+.controls{border-top:1px solid #dae1d8;margin-top:20px;padding-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.status{font-size:14px;color:#4d6055;overflow-wrap:anywhere}.status.error{color:#962f20}
+#choices{margin-top:18px}
+.example{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px}
+h2{font-size:19px;line-height:1.35}.example p{color:#4d6055;font-size:14px;margin-top:3px}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:9px}
+iframe{display:block;border:0;width:100%;height:calc(100vh - 60px);height:calc(100dvh - 60px);background:#f3f5ef}
+[hidden]{display:none!important}@media(max-width:580px){.fields{grid-template-columns:1fr}.brand,main,.actions{padding-inline:16px}.controls{align-items:flex-start}.example{align-items:flex-start}}
+</style></head>
+<body><div id="setup"><header class="mast"><div class="brand"><span class="mark" aria-hidden="true">Δ</span>Case Delta</div></header>
+<main><h1>Compare two runs</h1>
+<p class="intro">Choose two JSONL files from the same evaluation. Case Delta reads them on this device and shows which cases improved or regressed.</p>
+<form class="panel" id="form">
+<div class="fields"><label>Baseline file<input id="baseline" type="file" required></label>
+<label>Candidate file<input id="candidate" type="file" required></label></div>
+<div id="choices" class="fields" hidden><label>lm-eval filter<select id="filter"></select></label>
+<label>Binary metric<select id="metric"></select></label></div>
+<div class="controls"><button class="primary" id="compare" type="submit" disabled>Compare runs</button>
+<p id="status" class="status" role="status">Use Case Delta JSONL or lm-eval sample logs.</p></div>
+</form>
+<section class="example"><div><h2>Try the Aya comparison</h2><p>410 computer science questions · Aya Expanse 8B and 32B</p></div>
+<button type="button" id="demo">Open example</button></section>
+<noscript><p>Enable JavaScript to compare local files.</p></noscript>
+</main></div>
+<div id="review" hidden><nav class="actions" aria-label="Report actions">
+<button id="back" type="button">Back to files</button><button id="download" type="button" class="primary">Save HTML report</button>
+</nav><iframe id="report" title="Run comparison" sandbox="allow-scripts"></iframe></div>
+<script id="assets" type="application/json"><!--DATA--></script>
+<script><!--PARSER--></script>
+<script><!--UI--></script></body></html>

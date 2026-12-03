@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-Case Delta 逐题对比两次评测，支持自己的 JSONL 和 lm-evaluation-harness 逐样本日志。Python 3.10+ 即可运行。
+Case Delta 逐题对比两次评测，支持自己的 JSONL 和 lm-evaluation-harness 逐样本日志。可以在浏览器里使用，也可以用 Python 命令行。
+
+**[下载离线浏览器版](https://github.com/echo666939/case-delta/releases/latest/download/case-delta.html)**，用现代浏览器打开文件，选择两份本地日志，或点击 **Open example** 试用。工具会识别格式，列出两次运行共有的过滤器和二元指标。**Save HTML report** 导出计数、文件名和变化题号，原始日志留在本机。
 
 SWE-bench Verified 上，同样搭配 OpenHands，Qwen3-Coder-480B 总共多解了 90 题，却漏掉了 30B 已经解出的 11 题，其中 8 题来自 Django。可以直接在 GitHub 查看[11 道退步题和 101 道新增解答](examples/swebench/cases.md)，或[用官方记录复现](examples/swebench/)。
 
@@ -10,7 +12,7 @@ SWE-bench Verified 上，同样搭配 OpenHands，Qwen3-Coder-480B 总共多解�
 
 在公开的 MMLU-ProX 英文计算机科学评测中，Aya Expanse 8B 与 32B 分别答对 145/410 和 203/410 题。总分提高了 14.15 个百分点，但仍有 **34 道原先答对的题变错**，另有 92 道从错变对。[数据与复现方法](case_delta_data/README.md)
 
-[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.2.0/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。要比较自己的结果，下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.2.0/case-delta.pyz)，无需 pip 安装。
+[下载交互报告](https://github.com/echo666939/case-delta/releases/download/v0.3.0/aya-comparison.html)后用浏览器打开，即可按题号搜索、筛选和翻页。习惯命令行的用户可以下载[单文件程序](https://github.com/echo666939/case-delta/releases/download/v0.3.0/case-delta.pyz)，用 Python 3.10+ 运行。
 
 ```shell
 python case-delta.pyz --demo --format html -o report.html
@@ -72,7 +74,7 @@ Markdown 默认分别列出前 20 个修复和回归的 ID，可用 `--limit 50`
 工作流生成两份结果后，加入以下步骤即可在 GitHub Actions 的 Job Summary 中查看报告。运行器需已提供 Python 3.10+；比较 lm-eval 日志时可以设置 `metric` 和 `filter`。
 
 ```yaml
-- uses: echo666939/case-delta@v0.2.0
+- uses: echo666939/case-delta@v0.3.0
   with:
     baseline: results/baseline.jsonl
     candidate: results/candidate.jsonl
